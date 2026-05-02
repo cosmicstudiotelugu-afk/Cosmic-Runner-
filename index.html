@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cosmic Runner - Cosmic Studio</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background: rgba(0, 0, 0, 0.8); color: white; text-align: center;
+            z-index: 10;
+        }
+        h1 { font-size: 2.5rem; color: #0cf; text-shadow: 0 0 15px #00f; margin: 0; }
+        p { font-size: 1rem; color: #fff; margin: 10px 0; letter-spacing: 2px; }
+        button {
+            padding: 15px 40px; font-size: 1.2rem; background: linear-gradient(45deg, #00f, #0cf);
+            color: white; border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 0 20px #00f; transition: 0.3s; font-weight: bold;
+        }
+        button:hover { transform: scale(1.1); box-shadow: 0 0 30px #0cf; }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <p>COSMIC STUDIO PRESENTS</p>
+        <h1>WELCOME TO COSMIC RUNNER</h1>
+        <br>
+        <button onclick="startGame()">ENTER THE GALAXY</button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const ui = document.getElementById('ui-layer');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // ఇమ్మానియేల్, నువ్వు పంపిన లింక్స్ ఇక్కడ ఉన్నాయి
+        const images = {
+            bg: 'https://i.postimg.cc/9FcmPjSn/1777653465658.png',
+            astro: 'https://i.postimg.cc/zGXfN1F4/1777653422587.png',
+            alien: 'https://i.postimg.cc/VLzf9cTZ/1777653434904.png',
+            obstacle: 'https://i.postimg.cc/ZKJbPhg1/1777653491105.png',
+            power: 'https://i.postimg.cc/tC9qdHfK/1777653502807.png'
+        };
+
+        const bgImg = new Image(); bgImg.src = images.bg;
+        const astroImg = new Image(); astroImg.src = images.astro;
+        const alienImg = new Image(); alienImg.src = images.alien;
+        const obsImg = new Image(); obsImg.src = images.obstacle;
+
+        let gameRunning = false;
+        let bgX = 0;
+        let score = 0;
+        let gameSpeed = 5;
+
+        const player = { x: 150, y: canvas.height / 2, w: 100, h: 140, dy: 0 };
+        const alien = { x: 20, y: canvas.height / 2, w: 120, h: 160 };
+        let obstacles = [];
+
+        function spawnObstacle() {
+            if(!gameRunning) return;
+            obstacles.push({
+                x: canvas.width,
+                y: Math.random() * (canvas.height - 100),
+                w: 80, h: 80
+            });
+            setTimeout(spawnObstacle, 2000);
+        }
+
+        function startGame() {
+            ui.style.display = 'none';
+            gameRunning = true;
+            spawnObstacle();
+            animate();
+        }
+
+        // కంట్రోల్స్: టచ్ చేస్తే పైకి వెళ్తాడు, వదిలేస్తే గ్రావిటీ వల్ల కిందకి వస్తాడు
+        let isTouching = false;
+        window.addEventListener('touchstart', () => isTouching = true);
+        window.addEventListener('touchend', () => isTouching = false);
+
+        function animate() {
+            if(!gameRunning) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. బ్యాక్‌గ్రౌండ్ మూమెంట్
+            bgX -= gameSpeed / 2;
+            if (bgX <= -canvas.width) bgX = 0;
+            ctx.drawImage(bgImg, bgX, 0, canvas.width, canvas.height);
+            ctx.drawImage(bgImg, bgX + canvas.width, 0, canvas.width, canvas.height);
+
+            // 2. ఆస్ట్రోనాట్ మూమెంట్
+            if (isTouching) player.y -= 6; else player.y += 4;
+            // స్క్రీన్ దాటి వెళ్లకుండా కంట్రోల్
+            if (player.y < 0) player.y = 0;
+            if (player.y > canvas.height - player.h) player.y = canvas.height - player.h;
+            ctx.drawImage(astroImg, player.x, player.y, player.w, player.h);
+
+            // 3. ఏలియన్ (వెంబడించడం)
+            alien.y += (player.y - alien.y) * 0.05;
+            ctx.drawImage(alienImg, alien.x, alien.y, alien.w, alien.h);
+
+            // 4. అడ్డంకులు (Obstacles)
+            obstacles.forEach((obs, index) => {
+                obs.x -= gameSpeed;
+                ctx.drawImage(obsImg, obs.x, obs.y, obs.w, obs.h);
+
+                // కొలిషన్ డిటెక్షన్ (Collision)
+                if (player.x < obs.x + obs.w && player.x + player.w > obs.x &&
+                    player.y < obs.y + obs.h && player.y + player.h > obs.y) {
+                    gameRunning = false;
+                    alert("GAME OVER! YOUR SCORE: " + Math.floor(score));
+                    location.reload();
+                }
+
+                if (obs.x + obs.w < 0) obstacles.splice(index, 1);
+            });
+
+            // స్కోర్
+            score += 0.1;
+            ctx.fillStyle = "white";
+            ctx.font = "20px Arial";
+            ctx.fillText("Score: " + Math.floor(score), 20, 40);
+
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
+
